@@ -1,7 +1,7 @@
 // The popup behind the bar's click targets. Tabs: 目前分頁 (the focused agent's session in
 // full), Claude and Codex (that account's rate windows, today's sessions and total). It opens
-// on the tab of the item that was clicked. Fixed size (popups are content-sized, so the root
-// carries the height).
+// on the tab of the item that was clicked. main.js sets the panel's height (drag to resize) and
+// draws its frame.
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -87,27 +87,75 @@ function windowRow(t, x, label, missing) {
     const left = x.r - Date.now() / 1000;
     row.child(div().text_size(11.5).text_color(t.muted).whitespace_nowrap().child(`${resetFull(x.r)} 重置`))
       .child(div().text_size(11.5).text_color(t.dim).whitespace_nowrap().child(`· 還有 ${span(left)}`));
+    const pc = pace(x, label);
+    if (pc) row.child(div().text_size(11.5).whitespace_nowrap().text_color(pc.over ? t.working : t.dim)
+      .tooltip("照這個視窗開始到現在的平均速度推算；剛重置不久時不準").child(pc.text));
   }
   return row;
 }
+
+// Linear projection from the window's start: where it ends up at reset, or when it hits 100%.
+function pace(x, label) {
+  const mins = x.min ?? (label === "5h" ? 300 : label === "7d" ? 10080 : null);
+  if (!mins || x.p == null || x.p <= 0) return null;
+  const nowS = Date.now() / 1000, len = mins * 60, start = x.r - len, gone = nowS - start;
+  if (gone < len * 0.1 || gone >= len) return null;
+  const rate = x.p / gone;
+  const atReset = Math.round(x.p + rate * (x.r - nowS));
+  if (atReset < 100) return { over: false, text: `· 照目前速度重置前到 ${atReset}%` };
+  const full = nowS + (100 - x.p) / rate;
+  return { over: true, text: `· 照目前速度 ${resetFull(full).replace(/^週. /, "")} 用完` };
+}
+
+// Today's sessions per model: cost and fresh tokens, biggest cost first.
+function byModel(list) {
+  const m = new Map();
+  for (const s of list) {
+    const k = s.model ?? "—";
+    const o = m.get(k) ?? { model: k, cost: 0, tok: 0, n: 0, hasCost: false };
+    o.n++; o.tok += (s.dayIn ?? 0) + (s.dayOut ?? 0);
+    if (s.cost != null) { o.cost += s.cost; o.hasCost = true; }
+    m.set(k, o);
+  }
+  return [...m.values()].sort((a, b) => b.cost - a.cost || b.tok - a.tok);
+}
+
+// A session did something today: it has today's input or output tokens.
+const hasIO = (s) => (s.dayIn ?? 0) + (s.dayOut ?? 0) > 0;
 
 function accountTab(t, kind, u, cur, now) {
   const sessions = u.data?.sessions ?? [];
   const a = u.data?.accounts?.[kind];
   const five = windowState(a?.five, now, "5h"), seven = windowState(a?.seven, now, "7d");
   const since = startOfToday(now);
-  const mine = sessions.filter((s) => s.k === kind && s.mtime >= since);
+  const today = sessions.filter((s) => s.k === kind && s.mtime >= since);
+  // Sessions without any input/output today (just opened, no transcript yet) are left out.
+  const mine = today.filter(hasIO);
+  const hidden = today.length - mine.length;
   const totals = todayTotals(sessions, now)[kind];
+
+  const models = byModel(mine);
+  const modelLine = h_flex().h(22).flex_none().gap(8).items_center().font_family(MONO).text_size(11).whitespace_nowrap().overflow_hidden()
+    .child(div().w(44).flex_none().font_family("Geist").text_size(11).text_color(t.muted).child("模型"))
+    .children(models.length === 0 ? [div().text_color(t.dim).child("—")] : models.map((m, i) => h_flex().flex_none().gap(5).items_center()
+      .tooltip(`${m.model}：今日 ${m.n} 個 session${m.hasCost ? `，費用 ${usd(m.cost)}` : ""}，tokens ${tok(m.tok)}（入＋出，不含快取）`)
+      .child(div().text_color(t.foreground).child(m.model))
+      .child(div().text_color(t.muted).child(m.hasCost ? usd(m.cost) : ""))
+      .child(div().text_color(t.dim).child(`${tok(m.tok)} · ${m.n}`))
+      .when(i < models.length - 1, (el) => el.child(div().pl(4).text_color(t.border).child("│")))));
 
   const windows = v_flex().flex_none().px(10).py(6).gap(0)
     .child(windowRow(t, five, "5h", kind === "claude" ? "Claude Code 目前沒有回報 5 小時視窗" : "沒有資料"))
     .child(windowRow(t, seven, "7d", "沒有資料"))
+    .child(modelLine)
     .child(div().text_size(10.5).text_color(t.dim).pt(0)
       .child(`來源：${kind === "claude" ? "最近一次 Claude Code statusline" : "最近一次 Codex token_count"}；帳號額度不隨分頁改變`));
 
   const secTitle = h_flex().h(22).flex_none().px(10).gap(6).items_center().bg(t.surface).border_t(1).border_color(t.border).border_b(1)
     .child(div().text_size(11).font_semibold().text_color(t.muted).child(`今日 ${KIND_NAME[kind]} session`))
-    .child(div().text_size(10.5).text_color(t.dim).child(`${mine.length} 個`));
+    .child(div().text_size(10.5).text_color(t.dim).child(`${mine.length} 個`))
+    .when(hidden > 0, (el) => el.child(div().text_size(10.5).text_color(t.dim)
+      .tooltip("今天有開但還沒有任何輸入／輸出的 session（例如剛開的分頁）").child(`· 另 ${hidden} 個沒有 I/O 已隱藏`)));
 
   const header = h_flex().h(22).flex_none().px(10).gap(6).items_center().font_family(MONO).text_size(9.5).text_color(t.dim)
     .child(div().flex_1().min_w(0).child("專案"))

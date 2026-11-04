@@ -7,8 +7,8 @@
 // Numbers come from studio/usage.mjs (the agents' own session files).
 
 import { View, div } from "gpui-kit";
-import { h_flex } from "gpui-base";
-import { panes, focused, theme, openOverlay, props } from "herdr";
+import { h_flex, v_flex } from "gpui-base";
+import { panes, focused, theme, openOverlay, closeOverlay, props } from "herdr";
 import { Usage } from "./store.js";
 import {
   pick, windowState, todayTotals, tw, ageText, resetShort, resetTiny, resetFull,
@@ -18,6 +18,9 @@ import { meter, KIND_NAME } from "./ui.js";
 import { detailView, DETAIL } from "./detail.js";
 
 const GAP = 10;
+const TOP = 44;      // the popup never reaches above this (top bar + a little air)
+const MIN_H = 220;   // smallest popup height when dragging
+const clampH = (h, max) => Math.round(Math.max(MIN_H, Math.min(max, h)));
 const MONO = "JetBrains Mono";
 const PAD = 25; // a segment's own padding (12 + 12) and its divider
 const seg = (t, c) => ({ t, c });
@@ -37,6 +40,41 @@ export default class StudioStatus extends View {
     this.anchor = null;
     this.u = new Usage();
     this.u.start(cx, !this.detail);
+    // The popup's own height (drag its top edge); remembered across opens.
+    this.maxH = Math.max(DETAIL.height, this.p.maxH ?? DETAIL.height);
+    let saved = null;
+    try { saved = Number(localStorage.getItem("detailH")) || null; } catch {}
+    this.h = clampH(saved ?? DETAIL.height, this.maxH);
+    this.drag = null;
+  }
+
+  // The popup: an overlay as tall as the room above the bar, see-through; the panel sits at its
+  // bottom with its own height. Drag the top edge to resize; a click above the panel closes it.
+  detailNode(t) {
+    const end = () => {
+      if (!this.drag) return;
+      this.drag = null;
+      try { localStorage.setItem("detailH", String(Math.round(this.h))); } catch {}
+    };
+    const grip = div().id("resize").absolute().top(0).left(0).right(0).h(7).cursor_ns_resize()
+      .flex().justify_center().items_center()
+      .hover((s) => s.bg(t.hover))
+      .on_mouse_down("left", (e, cx) => { this.drag = { y: e.position.y, h: this.h }; cx.stop_propagation(); })
+      .child(div().w(28).h(2).rounded(1).bg(this.drag ? t.foreground : t.input));
+    const panel = detailView(this.u, t, this.current(), this.tab, (tab, cx) => { this.tab = tab; cx.notify(); })
+      .h(this.h).relative().rounded(6).border_1().border_color(t.input).overflow_hidden().shadow_lg()
+      .child(grip);
+    return v_flex().id("usage-detail-root").size_full().justify_end()
+      .when(Boolean(this.drag), (el) => el.cursor_ns_resize())
+      .on_mouse_move((e, cx) => {
+        if (!this.drag) return;
+        const h = clampH(this.drag.h + (this.drag.y - e.position.y), this.maxH);
+        if (Math.abs(h - this.h) >= 1) { this.h = h; cx.notify(); }
+      })
+      .on_mouse_up("left", (_e, cx) => { end(); cx.notify(); })
+      .on_hover((h, cx) => { if (!h && this.drag) { end(); cx.notify(); } })
+      .child(div().id("outside").flex_1().min_h(0).on_click(() => { if (!this.drag) closeOverlay(props()?.overlay); }))
+      .child(panel);
   }
 
   // The focused pane, its agent kind and its own session. The popup uses what the click saw.
@@ -53,19 +91,23 @@ export default class StudioStatus extends View {
 
   render() {
     const t = theme();
-    if (this.detail) return detailView(this.u, t, this.current(), this.tab, (tab, cx) => { this.tab = tab; cx.notify(); });
+    if (this.detail) return this.detailNode(t);
     return this.bar(t);
   }
 
   // Opens the popup above the item that was pressed (window position minus the position inside
-  // the item gives the item's corner), kept inside the window, on the tab for that item.
+  // the item gives the item's corner), kept inside the window, on the tab for that item. The
+  // overlay reaches from below the top bar down to the item, so the panel can grow into it.
   open(section, cur) {
-    const W = DETAIL.width, H = DETAIL.height, a = this.anchor;
-    const at = a ? { x: Math.round(Math.max(8, Math.min(a.x, (this.w ?? 99999) - W - 8))), y: Math.round(Math.max(8, a.y - H - 6)) } : undefined;
-    openOverlay({
-      mod: "studio-status", kind: "popup", width: W, height: H, ...(at ? { at } : {}),
-      props: { view: "detail", section, kind: cur.kind, sessionId: cur.s?.id ?? null, cwd: cur.pane?.cwd ?? cur.s?.cwd ?? null },
-    });
+    const W = DETAIL.width, a = this.anchor;
+    const props = { view: "detail", section, kind: cur.kind, sessionId: cur.s?.id ?? null, cwd: cur.pane?.cwd ?? cur.s?.cwd ?? null };
+    if (!a) {
+      openOverlay({ mod: "studio-status", kind: "popup", frame: "none", width: W, height: DETAIL.height, props: { ...props, maxH: DETAIL.height } });
+      return;
+    }
+    const maxH = Math.max(DETAIL.height, Math.round(a.y - 6 - TOP));
+    const at = { x: Math.round(Math.max(8, Math.min(a.x, (this.w ?? 99999) - W - 8))), y: Math.round(Math.max(8, a.y - 6 - maxH)) };
+    openOverlay({ mod: "studio-status", kind: "popup", frame: "none", width: W, height: maxH, at, props: { ...props, maxH } });
   }
 
   // A click target: hover background, pointer cursor, remembers where it is for the popup.
