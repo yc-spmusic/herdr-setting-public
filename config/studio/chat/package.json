@@ -1,0 +1,14 @@
+{
+  "name": "studio-chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "herdr-app Studio 聊天側車：Claude Agent SDK 的本機 HTTP 包裝",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.317"
+  }
+}

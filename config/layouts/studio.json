@@ -1,0 +1,129 @@
+{
+  "id": "root",
+  "type": "column",
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    13
+  ],
+  "preview": "layouts/studio.svg",
+  "theme": "studio",
+  "ui_font": "Geist",
+  "font": "Cascadia Mono",
+  "background": "background",
+  "terminal_padding": [
+    12,
+    0
+  ],
+  "children": [
+    {
+      "id": "bar",
+      "type": "block",
+      "size": {
+        "px": 36
+      },
+      "window_drag": true,
+      "content": {
+        "mod": "studio-bar"
+      }
+    },
+    {
+      "id": "body",
+      "type": "row",
+      "divider": {
+        "width": 1,
+        "color": "border"
+      },
+      "children": [
+        {
+          "id": "sidebar",
+          "type": "block",
+          "size": {
+            "px": 260
+          },
+          "min": 44,
+          "max": 420,
+          "background": "chrome",
+          "content": {
+            "mod": "projects"
+          }
+        },
+        {
+          "id": "main",
+          "type": "block",
+          "background": "border",
+          "content": {
+            "tab": "active",
+            "pane": {
+              "gap": 1,
+              "radius": 0,
+              "background": "background",
+              "lone": true,
+              "border": {
+                "width": 0,
+                "color": "border"
+              },
+              "focus": {
+                "width": 0,
+                "color": "border"
+              },
+              "header": {
+                "content": {
+                  "mod": "studio-pane"
+                },
+                "height": 30,
+                "position": "top",
+                "reveal": "always"
+              }
+            }
+          }
+        },
+        {
+          "id": "panel",
+          "type": "column",
+          "hidden": true,
+          "size": {
+            "px": 380
+          },
+          "min": 280,
+          "max": 900,
+          "background": "surface",
+          "children": [
+            {
+              "id": "panel-body",
+              "type": "stack",
+              "active": "files",
+              "children": [
+                {
+                  "id": "files",
+                  "type": "block",
+                  "content": {
+                    "mod": "files"
+                  }
+                },
+                {
+                  "id": "changes",
+                  "type": "block",
+                  "content": {
+                    "mod": "changes"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "type": "block",
+      "size": {
+        "px": 24
+      },
+      "background": "chrome",
+      "content": {
+        "mod": "studio-status"
+      }
+    }
+  ]
+}

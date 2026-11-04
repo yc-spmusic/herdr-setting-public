@@ -1,0 +1,99 @@
+{
+  "_說明": "啟動設定檔。run：要執行的命令（null＝一般終端機）；env：環境變數，值可寫 ${env:名稱} 引用你自己的環境變數，秘密不要直接寫進來；worktree：true 會先開新 worktree 再啟動；icon：herdr-app 資料夾裡的圖示路徑。kind：cli＝在終端機啟動；chat＝app 內的 Claude 聊天分頁（Claude Agent SDK，由 studio/chat 的常駐服務執行），可再設 model（opus／sonnet／haiku 或完整名稱）與 permissionMode（default／acceptEdits／plan／bypassPermissions），env 一樣支援 ${env:名稱} 引用，worktree 對 chat 無效。chat 還可加 auth：{ \"apiKeyEnv\": \"環境變數名稱\", \"baseUrl\": \"選填，API 位址\" }＝用 API key 而不是訂閱登入；這裡只存變數的名稱，值請自己用 setx 設定（設好後要重啟聊天服務才讀得到）；變數沒設或是空的就拒絕啟動，不會退回訂閱登入；ANTHROPIC_AUTH_TOKEN、CLAUDE_CODE_OAUTH_TOKEN 會被清掉，baseUrl 留空就是官方位址。cli：installed（有 auth 時的預設）＝由 SDK 驅動你安裝的 claude（claude -p 的 stream-json），bundled＝SDK 內建的 CLI；找不到安裝的 claude 時會改用內建的並提示。API key 的用量是真實的 API 計費。",
+  "profiles": [
+    {
+      "id": "shell",
+      "name": "終端機",
+      "icon": "icons/shell.svg",
+      "tint": true,
+      "run": null,
+      "kind": "cli"
+    },
+    {
+      "id": "claude",
+      "name": "Claude Code",
+      "icon": "icons/claude.svg",
+      "run": [
+        "claude",
+        "--dangerously-skip-permissions"
+      ],
+      "kind": "cli"
+    },
+    {
+      "id": "claude-continue",
+      "name": "Claude Code（接續上一個）",
+      "icon": "icons/claude.svg",
+      "run": [
+        "claude",
+        "--dangerously-skip-permissions",
+        "--continue"
+      ],
+      "kind": "cli"
+    },
+    {
+      "id": "claude-resume",
+      "name": "Claude Code（挑一個舊 session）",
+      "icon": "icons/claude.svg",
+      "run": [
+        "claude",
+        "--dangerously-skip-permissions",
+        "--resume"
+      ],
+      "kind": "cli"
+    },
+    {
+      "id": "claude-worktree",
+      "name": "Claude Code（worktree）",
+      "icon": "icons/claude.svg",
+      "run": [
+        "claude",
+        "--dangerously-skip-permissions"
+      ],
+      "worktree": true,
+      "kind": "cli"
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "icon": "icons/codex.svg",
+      "run": [
+        "codex",
+        "--dangerously-bypass-approvals-and-sandbox"
+      ],
+      "kind": "cli"
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini CLI",
+      "icon": "icons/gemini.svg",
+      "run": [
+        "gemini"
+      ],
+      "kind": "cli"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "icon": "icons/opencode.svg",
+      "run": [
+        "opencode"
+      ],
+      "kind": "cli"
+    },
+    {
+      "id": "claude-chat",
+      "name": "Claude Agent（SDK）",
+      "icon": "icons/claude-sdk.svg",
+      "kind": "chat",
+      "permissionMode": "bypassPermissions"
+    },
+    {
+      "id": "claude-chat-sonnet",
+      "name": "Claude Sonnet Agent（SDK・自動編輯）",
+      "icon": "icons/claude-sdk.svg",
+      "kind": "chat",
+      "model": "sonnet",
+      "permissionMode": "acceptEdits"
+    }
+  ]
+}
